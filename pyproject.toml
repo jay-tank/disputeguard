@@ -7,7 +7,7 @@ name = "disputeguard"
 version = "0.1.0"
 description = "Checks whether a chargeback dispute-evidence bundle satisfies Visa's reason-code evidence requirements, before you submit it."
 readme = "README.md"
-license = "MIT"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [{ name = "Jay" }]
 keywords = ["chargeback", "dispute-resolution", "fintech", "llm", "payments"]
@@ -30,4 +30,4 @@ dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
 disputeguard = "disputeguard.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["disputeguard"]
+packages = ["src/disputeguard"]
