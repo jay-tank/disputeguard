@@ -2,8 +2,34 @@
 from __future__ import annotations
 
 from disputeguard.gate import GateResult
-from disputeguard.models import CriterionResult, CriterionStatus, ResultSource
+from disputeguard.models import Criterion, CriterionResult, CriterionStatus, ResultSource
 from disputeguard.providers import Provider
+
+
+def _missing_results(gate_result: GateResult) -> list[CriterionResult]:
+    """Build MISSING/deterministic results for criteria that failed the structural gate."""
+    return [
+        CriterionResult(
+            name=name,
+            status=CriterionStatus.MISSING,
+            source=ResultSource.DETERMINISTIC,
+            reasoning="Required evidence field is empty.",
+        )
+        for name in gate_result.missing_criterion_names
+    ]
+
+
+def _rules_only_result(criterion: Criterion) -> CriterionResult:
+    """Build the PARTIAL/deterministic result used when no LLM provider is configured."""
+    return CriterionResult(
+        name=criterion.name,
+        status=CriterionStatus.PARTIAL,
+        source=ResultSource.DETERMINISTIC,
+        reasoning=(
+            "Evidence is present but its sufficiency was not judged "
+            "(rules-only mode — no LLM provider configured)."
+        ),
+    )
 
 
 def run_judgment(
@@ -19,31 +45,11 @@ def run_judgment(
     in rules-only mode (provider is None), reported as PARTIAL/deterministic
     since their sufficiency genuinely cannot be assessed without an LLM.
     """
-    results: list[CriterionResult] = []
-
-    for name in gate_result.missing_criterion_names:
-        results.append(
-            CriterionResult(
-                name=name,
-                status=CriterionStatus.MISSING,
-                source=ResultSource.DETERMINISTIC,
-                reasoning="Required evidence field is empty.",
-            )
-        )
+    results = _missing_results(gate_result)
 
     for criterion in gate_result.passed_criteria:
         if provider is None:
-            results.append(
-                CriterionResult(
-                    name=criterion.name,
-                    status=CriterionStatus.PARTIAL,
-                    source=ResultSource.DETERMINISTIC,
-                    reasoning=(
-                        "Evidence is present but its sufficiency was not judged "
-                        "(rules-only mode — no LLM provider configured)."
-                    ),
-                )
-            )
+            results.append(_rules_only_result(criterion))
             continue
 
         evidence_text = evidence.get(criterion.required_slot, "")
@@ -66,31 +72,11 @@ async def arun_judgment(
     provider: Provider | None,
 ) -> list[CriterionResult]:
     """Async counterpart of run_judgment, used by acheck_evidence."""
-    results: list[CriterionResult] = []
-
-    for name in gate_result.missing_criterion_names:
-        results.append(
-            CriterionResult(
-                name=name,
-                status=CriterionStatus.MISSING,
-                source=ResultSource.DETERMINISTIC,
-                reasoning="Required evidence field is empty.",
-            )
-        )
+    results = _missing_results(gate_result)
 
     for criterion in gate_result.passed_criteria:
         if provider is None:
-            results.append(
-                CriterionResult(
-                    name=criterion.name,
-                    status=CriterionStatus.PARTIAL,
-                    source=ResultSource.DETERMINISTIC,
-                    reasoning=(
-                        "Evidence is present but its sufficiency was not judged "
-                        "(rules-only mode — no LLM provider configured)."
-                    ),
-                )
-            )
+            results.append(_rules_only_result(criterion))
             continue
 
         evidence_text = evidence.get(criterion.required_slot, "")
